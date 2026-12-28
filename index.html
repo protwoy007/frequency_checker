@@ -607,38 +607,132 @@ function bindSweep(box, key, dwell, rerender) {
   const c = box.querySelector("#swClr"); if (c) c.onclick = () => { delete sweeps[key]; rerender(); };
 }
 
-const mapPts = {};
-function drawMap(id, items, sel) {
-  const cv = $("#" + id), ctx = cv.getContext("2d"), W = cv.width, c = W / 2, R = c - 46;
+const mapPts = {}, mapState = {};
+let sweepAngle = 0, lastFrame = performance.now();
+function hashAngle(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 360) * Math.PI / 180;
+}
+function renderMapFrame(id, state) {
+  const cv = $("#" + id);
+  if (!cv || cv.offsetParent === null) return;
+  const ctx = cv.getContext("2d"), W = cv.width, c = W / 2, R = c - 46;
   const cs = getComputedStyle(document.documentElement), col = n => cs.getPropertyValue(n).trim();
+  const isLight = document.documentElement.dataset.theme === "light";
   const rad = m => Math.log10(Math.min(m, 30) + 1) / Math.log10(31) * R;
   ctx.clearRect(0, 0, W, W);
-  // Subtle radar rings
-  ctx.lineWidth = 1.5; ctx.strokeStyle = col("--rule");
-  for (const m of [1, 3, 10, 30]) { ctx.beginPath(); ctx.arc(c, c, rad(m), 0, 7); ctx.stroke(); }
-  ctx.beginPath(); ctx.moveTo(c - R, c); ctx.lineTo(c + R, c); ctx.moveTo(c, c - R); ctx.lineTo(c, c + R); ctx.stroke();
-  ctx.font = "16px " + col("--ui"); ctx.fillStyle = col("--mute"); ctx.textAlign = "left";
-  for (const m of [1, 3, 10, 30]) ctx.fillText(m + "m", c + 5, c - rad(m) + 16);
-  ctx.font = "700 20px " + col("--ui"); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = col("--cyan");
-  [["N", 0], ["E", 90], ["S", 180], ["W", 270]].forEach(([t, deg]) => { const a = deg * Math.PI / 180; ctx.fillText(t, c + Math.sin(a) * (R + 24), c - Math.cos(a) * (R + 24)); });
-  ctx.beginPath(); ctx.arc(c, c, 6, 0, 7); ctx.fillStyle = col("--ink"); ctx.fill();
 
+  // Subtle radar disc backdrop
+  ctx.beginPath(); ctx.arc(c, c, R, 0, Math.PI * 2);
+  ctx.fillStyle = isLight ? "rgba(2,132,199,0.04)" : "rgba(0,229,255,0.035)";
+  ctx.fill();
+
+  // Concentric range rings & crosshairs
+  ctx.lineWidth = 1.5; ctx.strokeStyle = col("--rule");
+  for (const m of [1, 3, 10, 30]) { ctx.beginPath(); ctx.arc(c, c, rad(m), 0, Math.PI * 2); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(c - R, c); ctx.lineTo(c + R, c); ctx.moveTo(c, c - R); ctx.lineTo(c, c + R); ctx.stroke();
+
+  // Rotating radar sweep cone (phosphor trail)
+  const beam = sweepAngle;
+  const trailSpan = 0.85; // ~48 degrees trail
+  ctx.save();
+  ctx.translate(c, c);
+  for (let i = 0; i < 16; i++) {
+    const a1 = beam - (i + 1) * (trailSpan / 16) - Math.PI / 2;
+    const a2 = beam - i * (trailSpan / 16) - Math.PI / 2;
+    const alpha = (1 - i / 16) * (isLight ? 0.14 : 0.22);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, R, a1, a2);
+    ctx.closePath();
+    ctx.fillStyle = isLight ? `rgba(2,132,199,${alpha.toFixed(3)})` : `rgba(0,229,255,${alpha.toFixed(3)})`;
+    ctx.fill();
+  }
+  // Leading sweep line
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(Math.sin(beam) * R, -Math.cos(beam) * R);
+  ctx.strokeStyle = col("--cyan");
+  ctx.lineWidth = 2.2;
+  ctx.globalAlpha = 0.85;
+  ctx.stroke();
+  ctx.restore();
+  ctx.globalAlpha = 1;
+
+  // Labels for distance rings & compass
+  ctx.font = "15px " + col("--ui"); ctx.fillStyle = col("--mute"); ctx.textAlign = "left";
+  for (const m of [1, 3, 10, 30]) ctx.fillText(m + "m", c + 5, c - rad(m) + 16);
+  ctx.font = "700 19px " + col("--ui"); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = col("--cyan");
+  [["N", 0], ["E", 90], ["S", 180], ["W", 270]].forEach(([t, deg]) => {
+    const a = deg * Math.PI / 180;
+    ctx.fillText(t, c + Math.sin(a) * (R + 24), c - Math.cos(a) * (R + 24));
+  });
+
+  // Center emitter dot (this device)
+  ctx.beginPath(); ctx.arc(c, c, 6, 0, Math.PI * 2); ctx.fillStyle = col("--ink"); ctx.fill();
+  ctx.beginPath(); ctx.arc(c, c, 11, 0, Math.PI * 2); ctx.strokeStyle = col("--cyan"); ctx.lineWidth = 1.5; ctx.globalAlpha = 0.5; ctx.stroke(); ctx.globalAlpha = 1;
+
+  // Draw ALL nearby signals: solid + dashed amber line if bearing measured, hollow ring otherwise
   const pts = [];
-  for (const it of items.filter(i => i.bearing != null)) {
-    const known = it.bearing != null, a = known ? it.bearing * Math.PI / 180 : 0, r = rad(it.distance);
-    const x = c + Math.sin(a) * r, y = c - Math.cos(a) * r, color = it.color || col("--cyan");
-    pts.push({key: it.key, x, y});
-    ctx.globalAlpha = it.stale ? .35 : 1;
-    if (known) {
-      ctx.beginPath(); ctx.moveTo(c, c); ctx.lineTo(x, y); ctx.strokeStyle = col("--amber"); ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+  for (const it of state.items || []) {
+    const known = it.bearing != null;
+    const a = known ? it.bearing * Math.PI / 180 : hashAngle(it.key);
+    const r = rad(it.distance);
+    const x = c + Math.sin(a) * r, y = c - Math.cos(a) * r;
+    const color = it.color || col("--cyan");
+    const sz = it.key === state.sel ? 11 : (it.size || 8);
+    pts.push({key: it.key, x, y, label: it.label || ""});
+
+    // Ping pulse when the rotating beam crosses this signal
+    let delta = (beam - a) % (Math.PI * 2);
+    if (delta < 0) delta += Math.PI * 2;
+    const ping = !it.stale && delta < 0.7 ? (1 - delta / 0.7) : 0;
+
+    ctx.globalAlpha = it.stale ? 0.3 : 1;
+    if (ping > 0) {
+      ctx.beginPath();
+      ctx.arc(x, y, sz + 4 + (1 - ping) * 18, 0, Math.PI * 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = ping * (it.stale ? 0.2 : 0.75);
+      ctx.stroke();
+      ctx.globalAlpha = it.stale ? 0.3 : 1;
     }
-    ctx.beginPath(); ctx.arc(x, y, it.key === sel ? 11 : (it.size || 8), 0, 7);
-    ctx.fillStyle = known ? color : col("--panel"); ctx.fill();
-    ctx.lineWidth = known ? 2 : 3.5; ctx.strokeStyle = known ? col("--ink") : color; ctx.stroke();
+    if (known) {
+      ctx.beginPath(); ctx.moveTo(c, c); ctx.lineTo(x, y);
+      ctx.strokeStyle = col("--amber"); ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.beginPath(); ctx.arc(x, y, sz, 0, Math.PI * 2);
+    if (known) {
+      ctx.fillStyle = color; ctx.fill();
+      ctx.lineWidth = 2.2; ctx.strokeStyle = col("--ink"); ctx.stroke();
+    } else {
+      ctx.fillStyle = col("--panel"); ctx.fill();
+      ctx.lineWidth = 3.2; ctx.strokeStyle = color; ctx.stroke();
+    }
+    if (it.label && (it.key === state.sel || known || it.showLabel)) {
+      ctx.font = "600 13px " + col("--ui");
+      ctx.textAlign = x > c + 40 ? "right" : "left";
+      ctx.fillStyle = col("--ink");
+      ctx.fillText(String(it.label).slice(0, 18), x + (x > c + 40 ? -12 : 12), y + 4);
+    }
   }
   ctx.globalAlpha = 1;
   mapPts[id] = pts;
 }
+function drawMap(id, items, sel) {
+  mapState[id] = {items: items || [], sel};
+  renderMapFrame(id, mapState[id]);
+}
+function radarLoop(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+  sweepAngle = (sweepAngle + dt * 1.15) % (Math.PI * 2); // full circle every ~5.5s
+  for (const id of Object.keys(mapState)) renderMapFrame(id, mapState[id]);
+  requestAnimationFrame(radarLoop);
+}
+requestAnimationFrame(radarLoop);
 
 // ======================== PAGE 1: DASHBOARD ========================
 async function ovPoll() {
@@ -653,9 +747,10 @@ async function ovPoll() {
       <div class="kpi"><span class="lbl">RF Signals</span><span class="val c-violet">${c.rf_active}</span><span class="sub">${d.rf_capabilities.active_mode === "idle" ? "No SDR" : c.rf_total + " logged"}</span></div>
       <div class="kpi"><span class="lbl">Strongest Near</span><span class="val" style="font-size:19px">${s.ble ? Math.round(s.ble.avg) + " dBm" : s.wifi ? Math.round(s.wifi.avg) + " dBm" : "—"}</span><span class="sub">${s.ble ? esc(s.ble.name || "BLE") : s.wifi ? esc(s.wifi.ssid || "Wi-Fi") : "Listening"}</span></div>
     `;
-    const mm = (d.mini_map || []).map(x => ({
-      key: x.key, distance: x.distance, stale: x.stale, bearing: bearingDeg(x.key),
-      size: x.kind === "wf" ? 9 : 7, color: x.kind === "wf" ? "#10f5a0" : "#00e5ff"
+    const mm = (d.mini_map || []).map((x, idx) => ({
+      key: x.key, label: x.label, distance: x.distance, stale: x.stale, bearing: bearingDeg(x.key),
+      size: x.kind === "wf" ? 9 : 7, color: x.kind === "wf" ? "#10f5a0" : "#00e5ff",
+      showLabel: idx < 3 && !x.stale
     }));
     $("#mm-count").textContent = mm.filter(x => !x.stale).length + " nearby";
     drawMap("miniRadar", mm, null);
