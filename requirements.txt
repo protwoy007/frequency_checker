@@ -1,0 +1,6 @@
+bleak>=0.22
+aiohttp>=3.9
+
+# Optional: uncomment for real USB SDR radio hardware (RTL-SDR, 24-1766 MHz)
+# pyrtlsdr>=0.3
+# numpy>=1.24
