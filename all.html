@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Signals Near Me</title>
+<style>
+body{margin:0;padding:16px;background:#0b1017;color:#e6edf3;font:14px system-ui}a{color:#4cc9f0}
+#g{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+section{background:#141c27;border:1px solid #263243;border-radius:10px;padding:12px}
+h2{font-size:15px;margin:0 0 4px}small{color:#8b9bb0}
+.s{border-top:1px solid #263243;padding:8px 0}button{background:#1f2b3b;color:#e6edf3;border:1px solid #33445a;border-radius:5px;margin:2px;cursor:pointer}
+</style>
+<h1>Signals Near Me</h1><p id="st"></p><p><a href="/advanced">Advanced view (spectrum, details)</a></p><div id="g"></div>
+<script>
+const T=[["bt","Bluetooth devices","Phones, earbuds, watches, tags","about 1–30 m"],
+["wf","Wi-Fi","Routers, hotspots","about 15–100 m"],
+["walkie","Walkie-talkie / two-way radio (137–174, 400–470 MHz)","Security, police, marine, ham radio","typically 0.5–10 km",[[137,174],[400,470]]],
+["air","Aviation (108–137, 1090 MHz)","Pilot/tower voice, navigation beacons, aircraft transponders","up to about 400 km in line of sight",[[108,137],[1088,1092]]],
+["tower","Mobile tower (700 / 900 MHz)","Cell base stations. 1800/2100 MHz is out of RTL-SDR range","typically 0.5–30 km",[[758,803],[925,960]]],
+["fm","FM radio","Broadcast stations","typically 30–100 km",[[87.5,108]]],
+["other","Other radio","Unclassified","unknown",[]]];
+const D=["N","NE","E","SE","S","SW","W","NW"],sw={};let items=[],sdr=false;
+const e=s=>String(s??"").replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+function dir(k){const v=Object.entries(sw[k]||{});if(v.length<4)return "Direction: not measured";
+const r=v.map(x=>x[1]),lo=Math.min(...r);if(Math.max(...r)-lo<3)return "Direction: unclear, signal same all round";
+let x=0,y=0;for(const[i,s]of v){const a=i*Math.PI/4,w=s-lo;x+=w*Math.sin(a);y+=w*Math.cos(a)}
+return "Direction: roughly "+D[(Math.round(Math.atan2(x,y)/(Math.PI/4))+8)%8]}
+function mark(k,i){const it=items.find(x=>x.k===k);if(it){(sw[k]??={})[i]=it.rssi;draw()}}
+function draw(){document.getElementById("g").innerHTML=T.map(([id,name,what,range])=>{
+const l=items.filter(x=>x.t===id).sort((a,b)=>b.rssi-a.rssi),radio=id!=="bt"&&id!=="wf";
+return `<section><h2>${name} (${l.length})</h2><small>${what}<br>Range: ${range}</small>`+(l.slice(0,8).map(x=>`<div class="s"><b>${e(x.name)}</b><br>${x.info}<br>${radio?"Direction: unknown (one antenna cannot tell)":dir(x.k)+"<br><small>Face a way, then tap it (4 or more):</small><br>"+D.map((d,i)=>`<button data-k="${e(x.k)}" data-i="${i}">${d}${sw[x.k]?.[i]!=null?" ✓":""}</button>`).join("")}</div>`).join("")||`<div class="s"><small>${radio&&!sdr?"Cannot detect: connect an RTL-SDR USB dongle":"Nothing detected yet"}</small></div>`)+"</section>"}).join("")}
+document.getElementById("g").onclick=ev=>{const b=ev.target.dataset;if(b.k)mark(b.k,+b.i)};
+const get=u=>fetch(u).then(r=>r.json());
+async function poll(){try{const[b,w,r]=await Promise.all([get("/api/devices"),get("/api/wifi"),get("/api/rf")]);
+sdr=r.capabilities.active_mode==="rtlsdr";
+items=[...b.devices.filter(d=>d.age<15).map(d=>({t:"bt",k:"bt:"+d.address,name:d.name||d.address,rssi:d.avg,info:`${Math.round(d.avg)} dBm · ≈${d.distance} m (estimate)`})),
+...w.networks.filter(n=>n.age<30).map(n=>({t:"wf",k:"wf:"+n.bssid,name:n.ssid||n.bssid,rssi:n.avg,info:`${n.band} · ${Math.round(n.avg)} dBm · ≈${n.distance} m (estimate)`})),
+...r.detections.filter(d=>d.age<40).map(d=>({t:(T.find(t=>t[4]?.some(([a,z])=>d.freq_mhz>=a&&d.freq_mhz<=z))||["other"])[0],k:d.key,name:d.formatted+" "+d.spot_title,rssi:d.peak_dbm,info:`${e(d.mod_guess)} · +${d.snr} dB over noise<br>Possibly: ${e((d.likely_sources||[]).join(", "))}`}))];
+document.getElementById("st").textContent="Live data only. Radio receiver: "+r.capabilities.hardware_info+(r.error?" · "+r.error:"");draw()}catch{document.getElementById("st").textContent="Server not reachable"}
+setTimeout(poll,3000)}
+fetch("/api/rf/config",{method:"POST",headers:{"Content-Type":"application/json"},body:'{"survey":true}'});poll();
+</script>
