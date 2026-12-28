@@ -1,0 +1,972 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal Radar Pro</title>
+<style>
+  :root{
+    --bg:#070c14; --panel:#0d1522; --panel2:#121e30; --ink:#e6f1ff; --mute:#7f96b0; --rule:#1d2e45;
+    --cyan:#00e5ff; --cyan-soft:rgba(0,229,255,.14);
+    --green:#10f5a0; --green-soft:rgba(16,245,160,.14);
+    --violet:#9d7bff; --violet-soft:rgba(157,123,255,.16);
+    --amber:#ffb020; --amber-soft:rgba(255,176,32,.15);
+    --red:#ff4d6d; --red-soft:rgba(255,77,109,.15);
+    --ui:"Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;
+    --mono:"Cascadia Mono",Consolas,"SF Mono",monospace;
+  }
+  :root[data-theme="light"]{
+    --bg:#edf2f7; --panel:#ffffff; --panel2:#f4f7fb; --ink:#102033; --mute:#5a6e84; --rule:#ced8e4;
+    --cyan:#0284c7; --cyan-soft:rgba(2,132,199,.12);
+    --green:#059669; --green-soft:rgba(5,150,105,.12);
+    --violet:#7c3aed; --violet-soft:rgba(124,58,237,.12);
+    --amber:#d97706; --amber-soft:rgba(217,119,6,.13);
+    --red:#dc2626; --red-soft:rgba(220,38,38,.12);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.45 var(--ui)}
+  button,input,select{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+  header{
+    display:flex;align-items:center;gap:12px;padding:10px 18px;flex-wrap:wrap;
+    background:var(--panel);border-bottom:1px solid var(--rule);position:sticky;top:0;z-index:30;
+  }
+  .brand{display:flex;align-items:center;gap:9px;margin-right:4px}
+  .dot-live{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
+  .dot-live.demo{background:var(--amber);box-shadow:0 0 10px var(--amber)}
+  h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.01em}
+  nav{display:flex;gap:4px;margin:0 auto;flex-wrap:wrap}
+  nav button{
+    padding:6px 14px;border:1px solid transparent;background:transparent;
+    color:var(--mute);border-radius:7px;cursor:pointer;font-weight:600;transition:.15s;
+  }
+  nav button:hover{color:var(--ink);background:var(--panel2)}
+  nav button[aria-selected=true]{color:var(--cyan);background:var(--cyan-soft);border-color:rgba(0,229,255,.35)}
+
+  .h-actions{display:flex;gap:7px;align-items:center}
+  .mode-btn{
+    display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;
+    border:1px solid var(--rule);background:var(--panel2);cursor:pointer;font-weight:700;font-size:12px;letter-spacing:.04em;
+  }
+  .mode-btn.live{border-color:var(--green);color:var(--green);background:var(--green-soft)}
+  .mode-btn.demo{border-color:var(--amber);color:var(--amber);background:var(--amber-soft)}
+  .icon-btn{
+    width:32px;height:32px;border-radius:8px;border:1px solid var(--rule);
+    background:var(--panel2);cursor:pointer;display:grid;place-items:center;font-weight:700;color:var(--cyan);
+  }
+  .icon-btn:hover{border-color:var(--cyan);background:var(--cyan-soft)}
+
+  .wrap{padding:16px 18px;max-width:1680px;margin:0 auto}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:14px}
+  .kpi{
+    background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:12px 15px;
+    display:flex;flex-direction:column;gap:2px;
+  }
+  .kpi .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:600}
+  .kpi .val{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+  .kpi .sub{font-size:12px;color:var(--mute)}
+  .c-cyan{color:var(--cyan)} .c-green{color:var(--green)} .c-violet{color:var(--violet)} .c-amber{color:var(--amber)} .c-red{color:var(--red)}
+
+  .dash-grid{display:grid;grid-template-columns:340px 1fr 1fr;gap:14px;align-items:start}
+  .split-2{display:grid;grid-template-columns:350px 1fr;gap:14px;align-items:start}
+  .split-rf{display:grid;grid-template-columns:1fr 330px;gap:14px;align-items:start}
+  @media (max-width:1180px){.dash-grid,.split-rf{grid-template-columns:1fr}}
+  @media (max-width:940px){.split-2{grid-template-columns:1fr}}
+
+  .card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+  .card-hd{
+    display:flex;align-items:center;justify-content:space-between;padding:10px 14px;
+    border-bottom:1px solid var(--rule);background:var(--panel2);font-weight:600;font-size:13px;
+  }
+  .card-bd{padding:12px 14px}
+  .stack{display:flex;flex-direction:column;gap:14px}
+
+  .bar{display:flex;gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--rule);flex-wrap:wrap;background:var(--panel2)}
+  .bar input,.bar select,.bar button,.ctrl-in{
+    padding:5px 9px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);
+  }
+  .bar input[type=search]{flex:1;min-width:150px}
+  .bar input[type=number]{width:82px}
+  .bar button{cursor:pointer;background:var(--panel)}
+  .bar button:hover{border-color:var(--cyan)}
+  .bar button.on{background:var(--cyan-soft);border-color:var(--cyan);color:var(--cyan)}
+  .bar label{display:flex;align-items:center;gap:5px;color:var(--mute);font-size:12px;cursor:pointer}
+
+  .presets{display:flex;gap:6px;padding:9px 12px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+  .pill{
+    padding:4px 11px;border-radius:16px;border:1px solid var(--rule);background:var(--panel2);
+    font-size:12px;cursor:pointer;white-space:nowrap;
+  }
+  .pill:hover{border-color:var(--cyan);color:var(--cyan)}
+  .pill.on{background:var(--cyan);border-color:var(--cyan);color:#04101c;font-weight:700}
+
+  .badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+  .b-cyan{background:var(--cyan-soft);color:var(--cyan)}
+  .b-green{background:var(--green-soft);color:var(--green)}
+  .b-violet{background:var(--violet-soft);color:var(--violet)}
+  .b-amber{background:var(--amber-soft);color:var(--amber)}
+  .b-red{background:var(--red-soft);color:var(--red)}
+  .b-neu{background:var(--panel2);border:1px solid var(--rule);color:var(--mute)}
+
+  .btn{padding:6px 13px;border-radius:6px;border:1px solid var(--cyan);background:var(--cyan);color:#04101c;font-weight:700;cursor:pointer}
+  .btn.ghost{background:transparent;color:var(--cyan)}
+  .btn:disabled{opacity:.5;cursor:wait}
+
+  .tbl-wrap{overflow-x:auto;max-height:calc(100vh - 280px);overflow-y:auto}
+  table{width:100%;border-collapse:collapse}
+  th{position:sticky;top:0;background:var(--panel2);color:var(--mute);text-align:left;padding:8px 12px;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--rule);white-space:nowrap}
+  td{padding:7px 12px;border-bottom:1px solid var(--rule);white-space:nowrap;font-variant-numeric:tabular-nums}
+  td.wrap{white-space:normal;min-width:160px;max-width:260px}
+  tr.row{cursor:pointer}
+  tr.row:hover td{background:var(--cyan-soft)}
+  tr.row.sel td{background:var(--cyan-soft);box-shadow:inset 3px 0 0 var(--cyan)}
+  tr.row.stale{opacity:.48}
+  .mono{font-family:var(--mono);font-size:12px}
+  .mute{color:var(--mute)}
+
+  .meter{display:inline-block;width:54px;height:6px;border-radius:4px;background:var(--rule);overflow:hidden;vertical-align:middle;margin-right:7px}
+  .meter i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--green))}
+  .meter.rf i{background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  svg.spark{width:76px;height:18px;vertical-align:middle}
+
+  canvas.map{width:100%;aspect-ratio:1;display:block}
+  canvas.spec{width:100%;height:250px;display:block;border-radius:7px;border:1px solid var(--rule);background:#050910;cursor:crosshair}
+  canvas.wfall{width:100%;height:175px;display:block;border-radius:7px;border:1px solid var(--rule);margin-top:8px;background:#04070d;cursor:crosshair}
+  .spec-wrap{position:relative}
+  .spec-tip{
+    position:absolute;pointer-events:none;background:rgba(7,12,20,.95);color:#e6f1ff;
+    border:1px solid var(--cyan);border-radius:7px;padding:6px 10px;font-size:12px;z-index:10;
+  }
+  .no-sdr{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:10px;background:rgba(5,9,16,.84);border-radius:7px;backdrop-filter:blur(2px);text-align:center;padding:16px;
+  }
+
+  .item-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule)}
+  .item-row:last-child{border-bottom:0}
+  .band-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+  .empty{padding:28px 16px;text-align:center;color:var(--mute)}
+  .kv{display:grid;grid-template-columns:100px 1fr;gap:4px 10px;margin:8px 0}
+  .kv dt{color:var(--mute);font-size:12px} .kv dd{margin:0}
+  .chip{display:inline-block;padding:2px 8px;margin:2px 4px 2px 0;border-radius:12px;background:var(--panel2);border:1px solid var(--rule);font-size:12px}
+  .hex{font-family:var(--mono);font-size:11.5px;background:var(--bg);border:1px solid var(--rule);padding:5px 7px;border-radius:5px;word-break:break-all;display:block;margin-top:3px}
+  .sweep{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:8px 0}
+  .sweep button{padding:5px 0;border-radius:6px;border:1px solid var(--rule);background:var(--panel2);cursor:pointer;line-height:1.15;font-size:12px}
+  .sweep button small{display:block;color:var(--mute);font-size:10.5px}
+  .sweep button.rec{border-color:var(--cyan)}
+  .sweep button.on{background:var(--cyan-soft);border-color:var(--cyan)}
+  .chan{display:flex;align-items:flex-end;gap:5px;height:78px;padding:8px 12px}
+  .chan div{flex:1;text-align:center;font-size:11px;color:var(--mute)}
+  .chan i{display:block;background:linear-gradient(180deg,var(--cyan),var(--violet));border-radius:3px 3px 0 0;margin-bottom:2px}
+  .cmd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-radius:6px;background:var(--bg);border:1px solid var(--rule);font-family:var(--mono);font-size:12px}
+
+  /* Capability Check Cards */
+  .cap-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 16px;background:linear-gradient(135deg,var(--panel2),var(--panel));border-bottom:1px solid var(--rule)}
+  .cap-score{display:flex;align-items:center;gap:14px}
+  .cap-ring{width:62px;height:62px;border-radius:50%;background:conic-gradient(var(--green) var(--pct,0%), var(--rule) 0);display:grid;place-items:center;font-weight:800;font-size:15px}
+  .cap-ring span{width:48px;height:48px;border-radius:50%;background:var(--panel);display:grid;place-items:center}
+  .cap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding:14px}
+  .cap-card{border:1px solid var(--rule);border-radius:10px;padding:14px;background:var(--panel2);display:flex;flex-direction:column;gap:8px;transition:.15s}
+  .cap-card.ready{border-color:rgba(16,245,160,.45);background:linear-gradient(180deg,var(--green-soft),var(--panel2))}
+  .cap-card.needs_hw{border-color:rgba(255,176,32,.4)}
+  .cap-card.blocked{border-color:rgba(255,77,109,.5)}
+  .cap-top{display:flex;align-items:center;justify-content:space-between}
+  .cap-ico{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;background:var(--panel);border:1px solid var(--rule);color:var(--cyan)}
+  .cap-card.ready .cap-ico{color:var(--green);border-color:rgba(16,245,160,.4)}
+  .cap-card.needs_hw .cap-ico{color:var(--amber);border-color:rgba(255,176,32,.4)}
+  .cap-card.blocked .cap-ico{color:var(--red);border-color:rgba(255,77,109,.4)}
+  .cap-title{font-weight:700;font-size:14px}
+  .cap-meta{font-size:11.5px;color:var(--mute)}
+  .simple-link{padding:5px 10px;border-radius:8px;border:1px solid var(--rule);background:var(--panel2);color:var(--ink);text-decoration:none;font-size:12px;font-weight:600}
+  .simple-link:hover{border-color:var(--cyan);color:var(--cyan)}
+
+  /* Modal for per-page Info (i) */
+  .modal-bg{
+    position:fixed;inset:0;background:rgba(4,8,15,.72);display:grid;place-items:center;z-index:100;padding:16px;
+  }
+  .modal{
+    width:min(520px,100%);background:var(--panel);border:1px solid var(--cyan);border-radius:12px;
+    overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.55);
+  }
+  .modal-hd{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--panel2);border-bottom:1px solid var(--rule)}
+  .modal-hd b{color:var(--cyan);font-size:15px}
+  .modal-bd{padding:16px;display:flex;flex-direction:column;gap:9px;font-size:13.5px}
+  .modal-bd p{margin:0;color:var(--mute)} .modal-bd p b{color:var(--ink)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="dot-live" id="liveDot"></span>
+    <h1>SIGNAL RADAR</h1>
+  </div>
+  <nav role="tablist">
+    <button data-t="overview" aria-selected="true">Dashboard</button>
+    <button data-t="rf" aria-selected="false">RF Radio</button>
+    <button data-t="bt" aria-selected="false">Bluetooth</button>
+    <button data-t="wifi" aria-selected="false">Wi-Fi</button>
+    <button data-t="setup" aria-selected="false">Setup</button>
+  </nav>
+  <div class="h-actions">
+    <a class="simple-link" href="/" title="Simple view">Simple</a>
+    <button class="icon-btn" id="infoBtn" title="Page info">i</button>
+    <button class="icon-btn" id="themeBtn" title="Switch theme">◐</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- ================= PAGE 1: DASHBOARD ================= -->
+  <section id="view-overview">
+    <div class="kpis" id="ov-kpis"></div>
+    <div class="dash-grid">
+      <!-- Mini Direction Radar Map -->
+      <div class="card">
+        <div class="card-hd">
+          <span>Mini Direction Map</span>
+          <span class="badge b-cyan" id="mm-count">0 nearby</span>
+        </div>
+        <div class="card-bd">
+          <canvas class="map" id="miniRadar" width="520" height="520"></canvas>
+          <div style="display:flex;justify-content:center;gap:14px;margin-top:8px;font-size:11.5px" class="mute">
+            <span><b class="c-cyan">●</b> BLE</span>
+            <span><b class="c-green">●</b> Wi-Fi</span>
+            <span><b class="c-amber">▲</b> Swept Dir</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bands Near Me & High-Range Alerts -->
+      <div class="stack">
+        <div class="card">
+          <div class="card-hd"><span>Bands Near You</span><span class="badge b-green" id="bn-cnt">0</span></div>
+          <div class="card-bd" id="ov-bands"><div class="empty">Scanning…</div></div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span>High-Range &amp; Alerts</span><span class="badge b-amber" id="al-cnt">0</span></div>
+          <div class="card-bd" id="ov-alerts"><div class="empty">No alerts</div></div>
+        </div>
+      </div>
+
+      <!-- Quick Frequency Lookup + Live Events -->
+      <div class="stack">
+        <div class="card">
+          <div class="card-hd"><span>Frequency Lookup</span><span class="badge b-violet">3 kHz–60 GHz</span></div>
+          <div class="card-bd">
+            <div style="display:flex;gap:6px">
+              <input id="ov-freq" type="number" step="any" placeholder="433.92" class="ctrl-in" style="flex:1">
+              <select id="ov-unit" class="ctrl-in"><option value="mhz">MHz</option><option value="khz">kHz</option><option value="ghz">GHz</option></select>
+              <button class="btn" id="ov-go">Find</button>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">
+              <button class="pill" data-qf="101.9">FM</button>
+              <button class="pill" data-qf="121.5">Air</button>
+              <button class="pill" data-qf="433.92">433</button>
+              <button class="pill" data-qf="915">LoRa</button>
+              <button class="pill" data-qf="1090">ADS-B</button>
+              <button class="pill" data-qf="2450">2.4G</button>
+            </div>
+            <div id="ov-res" style="margin-top:10px"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span>Live RF Events</span></div>
+          <div class="card-bd" id="ov-ev"><div class="empty">Waiting for RF…</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= PAGE 2: RF RADIO ================= -->
+  <section id="view-rf" hidden>
+    <div class="split-rf">
+      <div class="stack">
+        <div class="card">
+          <div class="presets" id="rf-presets"></div>
+          <div class="bar">
+            <label>Start <input id="rf-start" type="number" step="0.1" value="87.5"></label>
+            <label>End <input id="rf-end" type="number" step="0.1" value="108.0"></label>
+            <button id="rf-tune">Tune</button>
+            <label>Thr <input id="rf-thr" type="number" min="3" max="40" value="10" style="width:54px">dB</label>
+            <label>Gain <input id="rf-gain" type="number" min="0" max="50" value="30" style="width:54px"></label>
+            <select id="rf-pal"><option value="turbo">Turbo</option><option value="cyan">Cyan</option><option value="plasma">Plasma</option><option value="amber">Amber</option></select>
+            <button id="rf-pause">Pause</button>
+            <button id="rf-reset">Reset</button>
+            <button id="rf-clear">Clear</button>
+            <button id="rf-csv">CSV</button>
+          </div>
+          <div class="card-bd">
+            <div class="spec-wrap">
+              <canvas class="spec" id="rfSpec" width="1080" height="280"></canvas>
+              <canvas class="wfall" id="rfFall" width="1080" height="190"></canvas>
+              <div class="spec-tip" id="rfTip" hidden></div>
+              <div class="no-sdr" id="rfNoSdr" hidden>
+                <div style="font-size:17px;font-weight:700" class="c-cyan">No SDR Radio Connected</div>
+                <div class="mute" style="font-size:13px">Live mode shows real data only</div>
+                <div style="display:flex;gap:8px;margin-top:4px">
+                  <button class="btn ghost" id="rfGoSetup">View Setup</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="bar">
+            <input id="rf-q" type="search" placeholder="Search freq or source…">
+            <select id="rf-sort">
+              <option value="peak">Strongest</option>
+              <option value="snr">Highest SNR</option>
+              <option value="freq">Frequency</option>
+              <option value="last">Recent</option>
+            </select>
+            <label><input type="checkbox" id="rf-active"> Active</label>
+          </div>
+          <div class="tbl-wrap" style="max-height:330px">
+            <table>
+              <thead><tr><th>Freq</th><th>Band</th><th>Possible Source</th><th>Mod</th><th>Peak / SNR</th><th>BW</th><th>Last</th></tr></thead>
+              <tbody id="rf-rows"></tbody>
+            </table>
+            <div class="empty" id="rf-empty" hidden>No signals detected</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="card-hd"><span>Signal Inspector</span><span class="badge b-cyan" id="rf-hw-badge">IDLE</span></div>
+          <div class="card-bd" id="rf-detail"><div class="empty">Click a signal or spectrum peak</div></div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span>Lookup Any Freq</span></div>
+          <div class="card-bd">
+            <div style="display:flex;gap:6px">
+              <input id="rf-lin" type="number" step="any" placeholder="MHz" class="ctrl-in" style="flex:1">
+              <select id="rf-lunit" class="ctrl-in"><option value="mhz">MHz</option><option value="khz">kHz</option><option value="ghz">GHz</option></select>
+              <button class="btn" id="rf-lgo">Go</button>
+            </div>
+            <div id="rf-lres" style="margin-top:8px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= PAGE 3: BLUETOOTH ================= -->
+  <section id="view-bt" hidden>
+    <div class="split-2">
+      <div class="stack">
+        <div class="card">
+          <div class="card-hd"><span>BLE Radar</span><span class="badge b-cyan" id="bt-cnt">0</span></div>
+          <div class="card-bd"><canvas class="map" id="radar" width="600" height="600"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span>Device Inspector</span></div>
+          <div class="card-bd" id="bt-side"><div class="empty">Select a device</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="bar">
+          <input id="q" type="search" placeholder="Search name, vendor, MAC…">
+          <select id="sort"><option value="avg">Strongest</option><option value="age">Recent</option><option value="count">Packets</option><option value="name">Name</option></select>
+          <label><input type="checkbox" id="f-named"> Named</label>
+          <label><input type="checkbox" id="f-active"> Active</label>
+          <button id="pause">Pause</button>
+          <button id="csv">CSV</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Device</th><th>Vendor</th><th>Type</th><th>Signal</th><th>Trend</th><th>Dist</th><th>Last</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div class="empty" id="empty" hidden>Listening…</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= PAGE 4: WI-FI ================= -->
+  <section id="view-wifi" hidden>
+    <div class="split-2">
+      <div class="stack">
+        <div class="card">
+          <div class="card-hd"><span>Wi-Fi Radar</span><span class="badge b-green" id="wf-cnt">0 APs</span></div>
+          <div class="card-bd"><canvas class="map" id="wradar" width="600" height="600"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span>AP Inspector</span></div>
+          <div class="card-bd" id="wside"><div class="empty">Select a network</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="bar">
+          <input id="wq" type="search" placeholder="Search SSID, MAC, vendor…">
+          <select id="wband"><option value="">All bands</option><option>2.4 GHz</option><option>5 GHz</option><option>6 GHz</option></select>
+          <select id="wsort"><option value="avg">Strongest</option><option value="channel">Channel</option><option value="ssid">Name</option></select>
+          <button id="w-csv">CSV</button>
+        </div>
+        <div class="tbl-wrap" style="max-height:calc(100vh - 370px)">
+          <table>
+            <thead><tr><th>Network</th><th>Vendor</th><th>Band · Ch</th><th>Std</th><th>Security</th><th>Signal</th><th>Dist</th><th>Last</th></tr></thead>
+            <tbody id="wrows"></tbody>
+          </table>
+          <div class="empty" id="wempty" hidden>Scanning…</div>
+        </div>
+        <div id="wchan" style="border-top:1px solid var(--rule)"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= PAGE 5: SETUP / REQUIREMENTS ================= -->
+  <section id="view-setup" hidden>
+    <div class="stack">
+      <!-- Visual Device Capability Check -->
+      <div class="card">
+        <div class="cap-hero">
+          <div class="cap-score">
+            <div class="cap-ring" id="capRing" style="--pct:0%"><span id="capNum">–</span></div>
+            <div>
+              <div style="font-size:17px;font-weight:700">What My Device Can Do</div>
+              <div class="mute" style="font-size:12px" id="capSub">Tap check to scan hardware</div>
+            </div>
+          </div>
+          <button class="btn" id="capCheckBtn">↻ Check My Device</button>
+        </div>
+        <div class="cap-grid" id="cap-grid">
+          <div class="empty">Checking capabilities…</div>
+        </div>
+      </div>
+
+      <div class="split-2">
+        <div class="card">
+          <div class="card-hd"><span>Quick Install</span></div>
+          <div class="card-bd stack">
+            <div>
+              <div class="mute" style="font-size:12px;margin-bottom:4px">Core (BLE + Wi-Fi + Dashboard)</div>
+              <div class="cmd"><span>pip install -r requirements.txt</span><button class="pill" data-copy="pip install -r requirements.txt">Copy</button></div>
+            </div>
+            <div>
+              <div class="mute" style="font-size:12px;margin-bottom:4px">Real Wideband RF (RTL-SDR USB)</div>
+              <div class="cmd"><span>pip install pyrtlsdr numpy</span><button class="pill" data-copy="pip install pyrtlsdr numpy">Copy</button></div>
+            </div>
+            <div>
+              <div class="mute" style="font-size:12px;margin-bottom:4px">Windows Launcher</div>
+              <div class="cmd"><span>start_radar.bat</span><button class="pill" data-copy="start_radar.bat">Copy</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span>System Checklist</span><button class="pill" id="reqRefresh">Refresh</button></div>
+          <div class="card-bd" id="req-list"><div class="empty">Checking…</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Per-page Info Modal -->
+<div class="modal-bg" id="infoModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-hd"><b id="infoTitle">Info</b><button class="icon-btn" id="infoClose">×</button></div>
+    <div class="modal-bd" id="infoBody"></div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let tab = "overview", appMode = "scan";
+
+// Per-page Info (i) content — explanations live ONLY here
+const PAGE_INFO = {
+  overview: {
+    t: "Dashboard",
+    p: [
+      "<b>Mini Direction Map:</b> Shows real nearby Bluetooth (cyan) and Wi-Fi (green) signals by estimated distance. Run a Direction Sweep on a device to lock its compass bearing arrow.",
+      "<b>Bands Near You:</b> Live summary of active frequency bands around your laptop right now.",
+      "<b>High-Range & Alerts:</b> Highlights strong nearby signals, high-SNR radio peaks, and unencrypted open Wi-Fi networks.",
+    ]
+  },
+  rf: {
+    t: "RF Radio Spectrum",
+    p: [
+      "<b>Live Data:</b> Real arbitrary radio scanning (FM, Airband, 433 MHz key fobs, LoRa, ADS-B) requires a USB SDR receiver such as an <b>RTL-SDR Blog V4</b> (24–1766 MHz).",
+      "<b>Spectrum & Waterfall:</b> Top chart plots signal power (dBm) vs. frequency. Bottom waterfall scrolls power over time so brief bursts stand out.",
+      "<b>Source Detection:</b> Every spike above the trigger line is matched to a 3 kHz – 60 GHz allocation database to show which devices it can come from.",
+      "<b>Click any peak</b> to inspect its full source list."
+    ]
+  },
+  bt: {
+    t: "Bluetooth LE",
+    p: [
+      "<b>Passive Listening:</b> Reads public BLE advertisements in the 2.402–2.480 GHz band. Nothing pairs or writes to any device.",
+      "<b>Hunt Mode & Beep:</b> Select a device to see warmer/colder signal trend and optional audio proximity beep.",
+      "<b>Direction Sweep:</b> Turn slowly through compass headings (N/NE/E/SE/S/SW/W/NW) to estimate which direction a device is coming from.",
+      "<b>Random Addresses:</b> Phones rotate MAC addresses periodically for privacy."
+    ]
+  },
+  wifi: {
+    t: "Wi-Fi Scanner",
+    p: [
+      "<b>Public Beacons:</b> Shows SSID, BSSID, vendor (with optional oui.txt), band, channel, Wi-Fi generation, and security grade.",
+      "<b>Channel Chart:</b> Shows crowding on 2.4 GHz. Channels 1, 6, and 11 do not overlap.",
+      "<b>Security Badges:</b> WPA3 is Strong, WPA2 is Good, Open has no encryption."
+    ]
+  },
+  setup: {
+    t: "Setup & Requirements",
+    p: [
+      "<b>BLE + Wi-Fi:</b> Works with your laptop's built-in adapter. On Windows, enable Location Services so Wi-Fi scanning is allowed.",
+      "<b>Wideband RF:</b> Requires a USB SDR dongle (RTL-SDR / HackRF / Airspy) plus <code>pip install pyrtlsdr numpy</code>.",
+      "<b>Launcher:</b> Double-click <code>start_radar.bat</code> to start the radar in real-data mode."
+    ]
+  }
+};
+
+$("#infoBtn").onclick = () => {
+  const info = PAGE_INFO[tab];
+  $("#infoTitle").textContent = info.t + " — Guide";
+  $("#infoBody").innerHTML = info.p.map(x => `<p>${x}</p>`).join("");
+  $("#infoModal").hidden = false;
+};
+$("#infoClose").onclick = () => $("#infoModal").hidden = true;
+$("#infoModal").onclick = e => { if (e.target.id === "infoModal") $("#infoModal").hidden = true; };
+
+// Theme toggle
+const savedTheme = localStorage.getItem("sr_theme2");
+if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+$("#themeBtn").onclick = () => {
+  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem("sr_theme2", next);
+  if (tab === "overview") ovPoll();
+  if (tab === "bt") render();
+  if (tab === "wifi") wrender();
+  if (tab === "rf") drawSpectrum();
+};
+
+// Mode toggle (LIVE vs DEMO)
+function syncModeUI(mode) { appMode = mode; }
+// Shared helpers
+const ACTIVE_SECS = 10;
+const pct = rssi => Math.max(0, Math.min(100, (rssi + 105) * (100 / 75)));
+const ago = s => s < 2 ? "now" : s < 60 ? Math.round(s) + "s" : Math.round(s / 60) + "m";
+const dist = m => m < 1 ? "<1m" : m < 30 ? m.toFixed(m < 10 ? 1 : 0) + "m" : "30m+";
+const fmtFreq = m => m < 1 ? (m * 1000).toFixed(1) + " kHz" : m < 1000 ? m.toFixed(3) + " MHz" : (m / 1000).toFixed(4) + " GHz";
+function spark(h, col = "var(--cyan)") {
+  if (!h || h.length < 2) return "";
+  const w = 76, ht = 18, st = w / Math.max(h.length - 1, 1);
+  return `<svg class="spark" viewBox="0 0 ${w} ${ht}"><polyline points="${h.map((v, i) => (i * st).toFixed(1) + "," + (ht - 2 - pct(v) / 100 * (ht - 4)).toFixed(1)).join(" ")}" fill="none" stroke="${col}" stroke-width="1.6"/></svg>`;
+}
+function dl(name, body, type = "text/csv") {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([body], {type})); a.download = name; a.click();
+}
+async function doLookup(f, u, target) {
+  if (!f) return;
+  try {
+    const d = await (await fetch(`/api/rf/lookup?freq=${encodeURIComponent(f)}&unit=${encodeURIComponent(u)}`)).json();
+    if (d.error) { $(target).innerHTML = `<span class="c-red">${esc(d.error)}</span>`; return; }
+    $(target).innerHTML = `<div style="border:1px solid var(--rule);border-radius:8px;padding:9px;background:var(--panel2)">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(d.formatted)}</b><span class="badge b-cyan">${esc(d.itu_band)}</span></div>
+      ${d.spot ? `<div style="margin-top:5px"><span class="badge b-amber">${esc(d.spot.title)}</span></div>` : ""}
+      <div class="mute" style="font-size:12px;margin:4px 0">${esc(d.primary.name)}</div>
+      <div>${(d.likely_sources || []).map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div>
+    </div>`;
+  } catch {}
+}
+
+// ======================== SHARED RADAR & SWEEP ========================
+const HEADS = [["N", 0], ["NE", 45], ["E", 90], ["SE", 135], ["S", 180], ["SW", 225], ["W", 270], ["NW", 315]];
+const sweeps = {}; let rec = null;
+function bearingOf(key) {
+  const e = Object.entries(sweeps[key] || {}); if (e.length < 4) return null;
+  const v = e.map(x => x[1]), lo = Math.min(...v), spread = Math.max(...v) - lo;
+  let sx = 0, sy = 0; for (const [deg, r] of e) { const w = r - lo + 1, a = deg * Math.PI / 180; sx += w * Math.sin(a); sy += w * Math.cos(a); }
+  return {deg: (Math.atan2(sx, sy) * 180 / Math.PI + 360) % 360, spread, ok: spread >= 3};
+}
+const bearingDeg = k => { const b = bearingOf(k); return b && b.ok ? b.deg : null; };
+function sample(prefix, rssiOf, stamp) {
+  if (!rec || !rec.key.startsWith(prefix)) return;
+  if (stamp !== undefined && rec.stamp === stamp) return;
+  rec.stamp = stamp; const v = rssiOf(rec.key.slice(prefix.length)); if (v != null) rec.vals.push(v);
+}
+function tickRec() { if (rec && Date.now() >= rec.end) { if (rec.vals.length) (sweeps[rec.key] ??= {})[rec.deg] = rec.vals.reduce((a, b) => a + b, 0) / rec.vals.length; rec = null; } }
+function sweepHtml(key, dwell) {
+  const s = sweeps[key] || {}, b = bearingOf(key), n = Object.keys(s).length;
+  const btns = HEADS.map(([nm, deg]) => {
+    const on = rec && rec.key === key && rec.deg === deg;
+    const sub = on ? Math.max(0, Math.ceil((rec.end - Date.now()) / 1000)) + "s" : deg in s ? Math.round(s[deg]) : "rec";
+    return `<button data-h="${deg}" class="${on ? "on" : deg in s ? "rec" : ""}" ${rec ? "disabled" : ""}>${nm}<small>${sub}</small></button>`;
+  }).join("");
+  const res = b && b.ok ? `<b>${HEADS[Math.round(b.deg / 45) % 8][0]} (${Math.round(b.deg)}°)</b>` : n >= 4 ? "Weak spread" : "Sweep 4+ dirs";
+  return `<div class="sweep">${btns}</div><div style="font-size:12px;display:flex;justify-content:space-between;align-items:center"><span class="mute">${res}</span>${n ? `<button class="pill" id="swClr">Clear</button>` : ""}</div>`;
+}
+function bindSweep(box, key, dwell, rerender) {
+  box.querySelectorAll(".sweep button").forEach(btn => btn.onclick = () => { rec = {key, deg: +btn.dataset.h, vals: [], end: Date.now() + dwell * 1000}; rerender(); });
+  const c = box.querySelector("#swClr"); if (c) c.onclick = () => { delete sweeps[key]; rerender(); };
+}
+
+const mapPts = {};
+function drawMap(id, items, sel) {
+  const cv = $("#" + id), ctx = cv.getContext("2d"), W = cv.width, c = W / 2, R = c - 46;
+  const cs = getComputedStyle(document.documentElement), col = n => cs.getPropertyValue(n).trim();
+  const rad = m => Math.log10(Math.min(m, 30) + 1) / Math.log10(31) * R;
+  ctx.clearRect(0, 0, W, W);
+  // Subtle radar rings
+  ctx.lineWidth = 1.5; ctx.strokeStyle = col("--rule");
+  for (const m of [1, 3, 10, 30]) { ctx.beginPath(); ctx.arc(c, c, rad(m), 0, 7); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(c - R, c); ctx.lineTo(c + R, c); ctx.moveTo(c, c - R); ctx.lineTo(c, c + R); ctx.stroke();
+  ctx.font = "16px " + col("--ui"); ctx.fillStyle = col("--mute"); ctx.textAlign = "left";
+  for (const m of [1, 3, 10, 30]) ctx.fillText(m + "m", c + 5, c - rad(m) + 16);
+  ctx.font = "700 20px " + col("--ui"); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = col("--cyan");
+  [["N", 0], ["E", 90], ["S", 180], ["W", 270]].forEach(([t, deg]) => { const a = deg * Math.PI / 180; ctx.fillText(t, c + Math.sin(a) * (R + 24), c - Math.cos(a) * (R + 24)); });
+  ctx.beginPath(); ctx.arc(c, c, 6, 0, 7); ctx.fillStyle = col("--ink"); ctx.fill();
+
+  const pts = [];
+  for (const it of items.filter(i => i.bearing != null)) {
+    const known = it.bearing != null, a = known ? it.bearing * Math.PI / 180 : 0, r = rad(it.distance);
+    const x = c + Math.sin(a) * r, y = c - Math.cos(a) * r, color = it.color || col("--cyan");
+    pts.push({key: it.key, x, y});
+    ctx.globalAlpha = it.stale ? .35 : 1;
+    if (known) {
+      ctx.beginPath(); ctx.moveTo(c, c); ctx.lineTo(x, y); ctx.strokeStyle = col("--amber"); ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.beginPath(); ctx.arc(x, y, it.key === sel ? 11 : (it.size || 8), 0, 7);
+    ctx.fillStyle = known ? color : col("--panel"); ctx.fill();
+    ctx.lineWidth = known ? 2 : 3.5; ctx.strokeStyle = known ? col("--ink") : color; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  mapPts[id] = pts;
+}
+
+// ======================== PAGE 1: DASHBOARD ========================
+async function ovPoll() {
+  if (tab !== "overview") return;
+  try {
+    const d = await (await fetch("/api/overview")).json();
+    syncModeUI(d.mode);
+    const c = d.counts, s = d.strongest;
+    $("#ov-kpis").innerHTML = `
+      <div class="kpi"><span class="lbl">BLE Active</span><span class="val c-cyan">${c.ble_active}</span><span class="sub">${c.ble_total} total</span></div>
+      <div class="kpi"><span class="lbl">Wi-Fi APs</span><span class="val c-green">${c.wifi_aps}</span><span class="sub">${c.wifi_open ? `<span class="c-red">${c.wifi_open} open</span>` : "All secured"}</span></div>
+      <div class="kpi"><span class="lbl">RF Signals</span><span class="val c-violet">${c.rf_active}</span><span class="sub">${d.rf_capabilities.active_mode === "idle" ? "No SDR" : c.rf_total + " logged"}</span></div>
+      <div class="kpi"><span class="lbl">Strongest Near</span><span class="val" style="font-size:19px">${s.ble ? Math.round(s.ble.avg) + " dBm" : s.wifi ? Math.round(s.wifi.avg) + " dBm" : "—"}</span><span class="sub">${s.ble ? esc(s.ble.name || "BLE") : s.wifi ? esc(s.wifi.ssid || "Wi-Fi") : "Listening"}</span></div>
+    `;
+    const mm = (d.mini_map || []).map(x => ({
+      key: x.key, distance: x.distance, stale: x.stale, bearing: bearingDeg(x.key),
+      size: x.kind === "wf" ? 9 : 7, color: x.kind === "wf" ? "#10f5a0" : "#00e5ff"
+    }));
+    $("#mm-count").textContent = mm.filter(x => !x.stale).length + " nearby";
+    drawMap("miniRadar", mm, null);
+
+    const bn = d.bands_near || [];
+    $("#bn-cnt").textContent = bn.length;
+    $("#ov-bands").innerHTML = bn.length ? bn.map(b =>
+      `<div class="item-row"><span><i class="band-dot" style="background:${esc(b.color)}"></i><b>${esc(b.band)}</b><br><span class="mute" style="font-size:11.5px;padding-left:16px">${esc(b.range)}</span></span>
+       <span style="text-align:right"><span class="badge b-neu">${b.count}</span><br><span class="mono mute">${b.peak} dBm</span></span></div>`
+    ).join("") : `<div class="empty">No active bands</div>`;
+
+    const al = d.high_range_alerts || [];
+    $("#al-cnt").textContent = al.length;
+    $("#ov-alerts").innerHTML = al.length ? al.map(a =>
+      `<div class="item-row"><span><span class="badge ${a.level === "warn" ? "b-red" : "b-amber"}">${esc(a.kind)}</span> <b>${esc(a.title)}</b></span><span class="mute" style="font-size:12px">${esc(a.detail)}</span></div>`
+    ).join("") : `<div class="empty">No alerts</div>`;
+
+    const ev = d.recent_rf || [];
+    $("#ov-ev").innerHTML = ev.length ? ev.slice(0, 5).map(e =>
+      `<div class="item-row"><span class="mono c-cyan">${esc(e.formatted)}</span><span class="mute" style="font-size:12px">${esc(e.source)}</span><span class="mono">${e.peak_dbm} dBm</span></div>`
+    ).join("") : `<div class="empty">${d.rf_capabilities.active_mode === "idle" ? "No SDR connected" : "Waiting…"}</div>`;
+  } catch {}
+}
+setInterval(ovPoll, 1800);
+$("#ov-go").onclick = () => doLookup($("#ov-freq").value, $("#ov-unit").value, "#ov-res");
+$("#ov-freq").addEventListener("keydown", e => { if (e.key === "Enter") $("#ov-go").click(); });
+document.querySelectorAll("[data-qf]").forEach(b => b.onclick = () => { $("#ov-freq").value = b.dataset.qf; $("#ov-unit").value = "mhz"; doLookup(b.dataset.qf, "mhz", "#ov-res"); });
+
+// ======================== PAGE 2: RF RADIO ========================
+let rfData = null, rfSel = null, rfHover = null, presetsDone = false;
+const PALS = {
+  turbo: t => [Math.min(255, Math.max(0, Math.round(255 * Math.sin(t * 3.1 + 0.1)))), Math.min(255, Math.max(0, Math.round(255 * Math.sin(t * 3.0 + 1.0)))), Math.min(255, Math.max(0, Math.round(255 * Math.cos(t * 2.5))))],
+  cyan: t => [Math.round(Math.pow(t, 2.3) * 240), Math.round(Math.min(255, t * 265)), Math.round(Math.min(255, 40 + Math.pow(t, .7) * 215))],
+  plasma: t => [Math.round(Math.min(255, 20 + t * 235)), Math.round(Math.pow(t, 1.9) * 220), Math.round(Math.max(0, 180 - t * 140))],
+  amber: t => [Math.round(Math.min(255, t * 320)), Math.round(Math.pow(t, 1.3) * 220), Math.round(Math.pow(t, 3) * 180)],
+};
+async function rfPoll() {
+  if (tab !== "rf") return;
+  try { rfData = await (await fetch("/api/rf")).json(); updateRF(); } catch {}
+}
+setInterval(rfPoll, 650);
+async function rfCfg(p) {
+  rfData = await (await fetch("/api/rf/config", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(p)})).json();
+  if (p.preset || p.start_mhz != null) { $("#rf-start").value = rfData.start_mhz; $("#rf-end").value = rfData.end_mhz; $("#rfFall").getContext("2d").clearRect(0, 0, 1080, 190); }
+  updateRF();
+}
+function updateRF() {
+  if (!rfData) return;
+  if (!presetsDone) {
+    presetsDone = true;
+    $("#rf-presets").innerHTML = rfData.presets.map(p => `<button class="pill" data-p="${esc(p.id)}">${esc(p.name)}</button>`).join("");
+    $("#rf-presets").querySelectorAll("button").forEach(b => b.onclick = () => rfCfg({preset: b.dataset.p}));
+  }
+  const am = rfData.capabilities.active_mode;
+  $("#rf-hw-badge").textContent = am === "idle" ? "NO SDR" : am.toUpperCase();
+  $("#rf-hw-badge").className = "badge " + (am === "demo" ? "b-amber" : am === "idle" ? "b-red" : "b-green");
+  $("#rfNoSdr").hidden = am !== "idle";
+  $("#rf-pause").textContent = rfData.paused ? "Resume" : "Pause";
+  $("#rf-presets").querySelectorAll("button").forEach(b => {
+    const p = rfData.presets.find(x => x.id === b.dataset.p);
+    b.classList.toggle("on", !!p && Math.abs(p.start_mhz - rfData.start_mhz) < .2 && Math.abs(p.end_mhz - rfData.end_mhz) < .2);
+  });
+  drawSpectrum();
+  if (!rfData.paused && rfData.spectrum?.length) pushWF(rfData.spectrum);
+  renderRFRows(); renderRFDet();
+}
+function drawSpectrum() {
+  const cv = $("#rfSpec"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+  ctx.fillStyle = "#050910"; ctx.fillRect(0, 0, W, H);
+  if (!rfData?.spectrum?.length) return;
+  const pL = 48, pR = 12, pT = 22, pB = 26, pW = W - pL - pR, pH = H - pT - pB;
+  const yOf = db => pT + pH - Math.max(0, Math.min(1, (db + 110) / 80)) * pH;
+  const xOf = f => pL + ((f - rfData.start_mhz) / Math.max(rfData.end_mhz - rfData.start_mhz, 1e-6)) * pW;
+  for (const b of rfData.bands || []) {
+    const x1 = xOf(b.low), x2 = xOf(b.high);
+    ctx.fillStyle = b.color + "30"; ctx.fillRect(x1, 0, Math.max(2, x2 - x1), pT - 4);
+    ctx.fillStyle = b.color; ctx.fillRect(x1, pT - 5, Math.max(2, x2 - x1), 2);
+  }
+  ctx.font = "11px monospace"; ctx.textAlign = "right";
+  for (let db = -100; db <= -30; db += 10) {
+    const y = yOf(db); ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(W - pR, y); ctx.stroke();
+    ctx.fillStyle = "#6c849f"; ctx.fillText(db, pL - 6, y + 4);
+  }
+  ctx.textAlign = "center";
+  for (let i = 0; i <= 6; i++) {
+    const f = rfData.start_mhz + (rfData.end_mhz - rfData.start_mhz) * (i / 6), x = pL + pW * (i / 6);
+    ctx.fillStyle = "#8aa4c0"; ctx.fillText(f < 1000 ? f.toFixed(1) + " MHz" : (f / 1000).toFixed(3) + " GHz", x, H - 8);
+  }
+  const ty = yOf(rfData.noise_floor + rfData.threshold_db);
+  ctx.setLineDash([5, 5]); ctx.strokeStyle = "#ffb020"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(pL, ty); ctx.lineTo(W - pR, ty); ctx.stroke(); ctx.setLineDash([]);
+  const sp = rfData.spectrum, pk = rfData.peak_hold || [];
+  if (pk.length === sp.length) {
+    ctx.strokeStyle = "rgba(255,77,109,.55)"; ctx.lineWidth = 1.2; ctx.beginPath();
+    pk.forEach((v, i) => { const x = pL + i / (pk.length - 1) * pW, y = yOf(v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
+  }
+  const g = ctx.createLinearGradient(0, pT, 0, H - pB);
+  g.addColorStop(0, "rgba(0,229,255,.65)"); g.addColorStop(1, "rgba(0,229,255,.02)");
+  ctx.beginPath(); ctx.moveTo(pL, H - pB);
+  sp.forEach((v, i) => ctx.lineTo(pL + i / (sp.length - 1) * pW, yOf(v)));
+  ctx.lineTo(pL + pW, H - pB); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = "#00e5ff"; ctx.lineWidth = 2; ctx.beginPath();
+  sp.forEach((v, i) => { const x = pL + i / (sp.length - 1) * pW, y = yOf(v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
+  if (rfHover) { ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.beginPath(); ctx.moveTo(rfHover.x, pT); ctx.lineTo(rfHover.x, H - pB); ctx.stroke(); }
+}
+function pushWF(sp) {
+  const cv = $("#rfFall"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+  ctx.drawImage(cv, 0, 0, W, H - 2, 0, 2, W, H - 2);
+  const img = ctx.createImageData(W, 2), pal = PALS[$("#rf-pal").value] || PALS.turbo, nf = rfData.noise_floor ?? -95;
+  for (let x = 0; x < W; x++) {
+    let r = 4, g = 7, b = 13;
+    if (x >= 48 && x <= W - 12) {
+      const idx = Math.min(sp.length - 1, Math.floor((x - 48) / (W - 60) * sp.length));
+      [r, g, b] = pal(Math.max(0, Math.min(1, (sp[idx] - (nf - 5)) / 48)));
+    }
+    for (let row = 0; row < 2; row++) { const o = (row * W + x) * 4; img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = 255; }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+["rfSpec", "rfFall"].forEach(id => {
+  const cv = $("#" + id);
+  cv.addEventListener("mousemove", e => {
+    if (!rfData?.spectrum?.length) return;
+    const rc = cv.getBoundingClientRect(), cx = (e.clientX - rc.left) * (cv.width / rc.width);
+    if (cx < 48 || cx > cv.width - 12) { $("#rfTip").hidden = true; rfHover = null; return; }
+    const fr = (cx - 48) / (cv.width - 60), freq = rfData.start_mhz + fr * (rfData.end_mhz - rfData.start_mhz);
+    const db = rfData.spectrum[Math.min(rfData.spectrum.length - 1, Math.round(fr * (rfData.spectrum.length - 1)))];
+    rfHover = {x: cx, freq};
+    const tip = $("#rfTip"); tip.hidden = false; tip.innerHTML = `<b>${fmtFreq(freq)}</b> · ${db} dBm`;
+    tip.style.left = Math.min(rc.width - 170, Math.max(8, e.clientX - rc.left + 12)) + "px";
+    tip.style.top = (id === "rfSpec" ? 12 : 250) + "px";
+    drawSpectrum();
+  });
+  cv.addEventListener("mouseleave", () => { $("#rfTip").hidden = true; rfHover = null; drawSpectrum(); });
+  cv.addEventListener("click", () => { if (rfHover) { $("#rf-lin").value = rfHover.freq.toFixed(3); $("#rf-lunit").value = "mhz"; doLookup(rfHover.freq.toFixed(3), "mhz", "#rf-lres"); } });
+});
+function renderRFRows() {
+  if (!rfData) return;
+  const q = $("#rf-q").value.trim().toLowerCase(), act = $("#rf-active").checked;
+  let list = (rfData.detections || []).filter(d => (!act || d.age <= 15) && (!q || [d.formatted, d.band_name, d.category, d.spot_title, ...(d.likely_sources || [])].join(" ").toLowerCase().includes(q)));
+  list.sort({peak: (a, b) => b.peak_dbm - a.peak_dbm, snr: (a, b) => b.snr - a.snr, freq: (a, b) => a.freq_mhz - b.freq_mhz, last: (a, b) => a.age - b.age}[$("#rf-sort").value]);
+  $("#rf-rows").innerHTML = list.map(d => `<tr class="row ${d.key === rfSel ? "sel" : ""} ${d.age > 15 ? "stale" : ""}" data-k="${esc(d.key)}">
+    <td class="mono c-cyan"><b>${esc(d.formatted)}</b></td>
+    <td><span class="badge b-neu">${esc(d.category)}</span></td>
+    <td class="wrap">${esc(d.spot_title || (d.likely_sources || [])[0] || "—")}</td>
+    <td class="mute">${esc(d.mod_guess)}</td>
+    <td><span class="meter rf"><i style="width:${pct(d.avg_dbm)}%"></i></span>${Math.round(d.peak_dbm)} / +${d.snr}</td>
+    <td class="mono mute">${d.bw_khz >= 1000 ? (d.bw_khz / 1000).toFixed(1) + "M" : Math.round(d.bw_khz) + "k"}</td>
+    <td class="mute">${ago(d.age)}</td>
+  </tr>`).join("");
+  $("#rf-empty").hidden = list.length > 0;
+}
+function renderRFDet() {
+  const d = (rfData?.detections || []).find(x => x.key === rfSel);
+  if (!d) { $("#rf-detail").innerHTML = `<div class="empty">Click a signal or spectrum peak</div>`; return; }
+  $("#rf-detail").innerHTML = `<b class="mono c-cyan" style="font-size:17px">${esc(d.formatted)}</b>
+    <div class="mute" style="font-size:12px;margin-bottom:8px">${esc(d.band_name)} · ${esc(d.itu_band)}</div>
+    <dl class="kv"><dt>Peak / SNR</dt><dd>${d.peak_dbm} dBm / +${d.snr} dB</dd><dt>Modulation</dt><dd>${esc(d.mod_guess)}</dd><dt>Bandwidth</dt><dd>${Math.round(d.bw_khz)} kHz</dd><dt>Wavelength</dt><dd>${d.wavelength_m} m</dd></dl>
+    <div style="margin:6px 0">${(d.likely_sources || []).map(s => `<span class="chip">${esc(s)}</span>`).join("")}</div>${spark(d.hist, "var(--cyan)")}`;
+}
+$("#rf-rows").addEventListener("click", e => { const tr = e.target.closest("tr.row"); if (tr) { rfSel = rfSel === tr.dataset.k ? null : tr.dataset.k; renderRFRows(); renderRFDet(); } });
+$("#rf-tune").onclick = () => rfCfg({start_mhz: +$("#rf-start").value, end_mhz: +$("#rf-end").value});
+$("#rf-thr").onchange = () => rfCfg({threshold_db: +$("#rf-thr").value});
+$("#rf-gain").onchange = () => rfCfg({gain_db: +$("#rf-gain").value});
+$("#rf-pause").onclick = () => rfCfg({paused: !rfData?.paused});
+$("#rf-reset").onclick = () => rfCfg({reset_peaks: true});
+$("#rf-clear").onclick = () => rfCfg({clear_detections: true});
+$("#rf-csv").onclick = () => { if (!rfData?.detections?.length) return; const cols = ["freq_mhz", "category", "band_name", "mod_guess", "peak_dbm", "snr", "bw_khz"]; dl("rf.csv", [cols.join(","), ...rfData.detections.map(d => cols.map(c => `"${d[c] ?? ""}"`).join(","))].join("\n")); };
+$("#rf-lgo").onclick = () => doLookup($("#rf-lin").value, $("#rf-lunit").value, "#rf-lres");
+$("#rfGoSetup").onclick = () => setTab("setup");
+["rf-q", "rf-sort", "rf-active"].forEach(id => $("#" + id).addEventListener("input", renderRFRows));
+
+// ======================== PAGE 3: BLUETOOTH ========================
+let meta = {devices: []}, selBT = null, btPaused = false, gattCache = {}, beepOn = false, audio = null;
+async function poll() {
+  if (btPaused || tab !== "bt") return;
+  try { meta = await (await fetch("/api/devices")).json(); syncModeUI(meta.mode); sample("bt:", id => meta.devices.find(d => d.address === id)?.rssi); tickRec(); render(); } catch {}
+}
+setInterval(poll, 1000);
+function render() {
+  const devs = meta.devices, q = $("#q").value.trim().toLowerCase();
+  $("#bt-cnt").textContent = devs.filter(d => d.age <= ACTIVE_SECS).length;
+  let list = devs.filter(d => (!$("#f-named").checked || d.name) && (!$("#f-active").checked || d.age <= ACTIVE_SECS) && (!q || [d.name, d.vendor, d.type, d.address].join(" ").toLowerCase().includes(q)));
+  list.sort({avg: (a, b) => b.avg - a.avg, age: (a, b) => a.age - b.age, count: (a, b) => b.count - a.count, name: (a, b) => (a.name || "~").localeCompare(b.name || "~")}[$("#sort").value]);
+  $("#rows").innerHTML = list.map(d => `<tr class="row ${d.address === selBT ? "sel" : ""} ${d.age > ACTIVE_SECS ? "stale" : ""}" data-a="${esc(d.address)}">
+    <td><b>${esc(d.name || "Unnamed")}</b><br><span class="mono mute">${esc(d.address)}</span></td>
+    <td>${esc(d.vendor) || "—"}</td><td>${esc(d.type) || "—"}</td>
+    <td><span class="meter"><i style="width:${pct(d.avg)}%"></i></span>${Math.round(d.avg)}</td>
+    <td>${spark(d.hist)}</td><td>${dist(d.distance)}</td><td class="mute">${ago(d.age)}</td>
+  </tr>`).join("");
+  $("#empty").hidden = list.length > 0;
+  drawMap("radar", list.map(d => ({key: "bt:" + d.address, distance: d.distance, stale: d.age > ACTIVE_SECS, bearing: bearingDeg("bt:" + d.address), size: 8, color: "#00e5ff"})), selBT ? "bt:" + selBT : null);
+  const d = devs.find(x => x.address === selBT), box = $("#bt-side");
+  if (!d) { box.innerHTML = `<div class="empty">Select a device</div>`; return; }
+  const g = gattCache[d.address];
+  box.innerHTML = `<b>${esc(d.name || "Unnamed")}</b><div class="mono mute">${esc(d.address)}</div>
+    <dl class="kv"><dt>Vendor</dt><dd>${esc(d.vendor) || "—"}</dd><dt>Signal</dt><dd>${Math.round(d.avg)} dBm</dd><dt>Distance</dt><dd>${dist(d.distance)}</dd></dl>
+    <label style="display:flex;gap:6px;margin-bottom:8px;cursor:pointer;font-size:12px"><input type="checkbox" id="beep" ${beepOn ? "checked" : ""}> Audio proximity beep</label>
+    ${sweepHtml("bt:" + d.address, 6)}
+    <button class="btn ghost" id="gattBtn" style="margin-top:10px;width:100%">Read GATT Info</button>
+    <div id="gattOut" style="margin-top:8px;font-size:12px">${g ? (g.error ? `<span class="c-red">${esc(g.error)}</span>` : g.services.map(s => `<div><b>${esc(s.name || s.uuid)}</b></div>`).join("")) : ""}</div>`;
+  $("#beep").onchange = e => { beepOn = e.target.checked; if (beepOn) { audio ??= new AudioContext(); audio.resume(); } };
+  bindSweep(box, "bt:" + d.address, 6, render);
+  $("#gattBtn").onclick = async e => { e.target.disabled = true; try { gattCache[d.address] = await (await fetch("/api/gatt/" + encodeURIComponent(d.address), {method: "POST"})).json(); } catch { gattCache[d.address] = {error: "Failed"}; } render(); };
+}
+(function beepLoop() {
+  const d = meta.devices.find(x => x.address === selBT); let w = 800;
+  if (beepOn && d && d.age < 5 && audio) { const p = pct(d.avg), o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 420 + p * 8; g.gain.value = .07; o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + .08); w = 1100 - p * 9; }
+  setTimeout(beepLoop, Math.max(w, 150));
+})();
+$("#rows").addEventListener("click", e => { const tr = e.target.closest("tr.row"); if (tr) { selBT = selBT === tr.dataset.a ? null : tr.dataset.a; render(); } });
+["q", "sort", "f-named", "f-active"].forEach(id => $("#" + id).addEventListener("input", render));
+$("#pause").onclick = () => { btPaused = !btPaused; $("#pause").textContent = btPaused ? "Resume" : "Pause"; };
+$("#csv").onclick = () => { const c = ["address", "name", "vendor", "type", "avg", "distance", "count"]; dl("ble.csv", [c.join(","), ...meta.devices.map(d => c.map(k => `"${d[k] ?? ""}"`).join(","))].join("\n")); };
+
+// ======================== PAGE 4: WI-FI ========================
+let wmeta = {networks: []}, selWF = null;
+async function wpoll() {
+  if (tab !== "wifi") return;
+  try { wmeta = await (await fetch("/api/wifi")).json(); syncModeUI(wmeta.mode); sample("wf:", id => wmeta.networks.find(n => n.bssid === id)?.rssi, wmeta.last_scan); tickRec(); wrender(); } catch {}
+}
+setInterval(wpoll, 3000);
+function wrender() {
+  const nets = wmeta.networks, q = $("#wq").value.trim().toLowerCase(), band = $("#wband").value;
+  $("#wf-cnt").textContent = nets.length + " APs";
+  const list = nets.filter(n => (!band || n.band === band) && (!q || [n.ssid, n.bssid, n.vendor, "ch " + n.channel].join(" ").toLowerCase().includes(q)))
+    .sort({avg: (a, b) => b.avg - a.avg, channel: (a, b) => a.channel - b.channel, ssid: (a, b) => (a.ssid || "~").localeCompare(b.ssid || "~")}[$("#wsort").value]);
+  const sB = n => n.sec_grade === "strong" ? `<span class="badge b-green">${esc(n.auth)}</span>` : n.sec_grade === "risky" || n.sec_grade === "broken" ? `<span class="badge b-red">${esc(n.auth || "OPEN")}</span>` : `<span class="badge b-neu">${esc(n.auth)}</span>`;
+  $("#wrows").innerHTML = list.map(n => `<tr class="row ${n.bssid === selWF ? "sel" : ""}" data-a="${esc(n.bssid)}">
+    <td><b>${esc(n.ssid || "Hidden")}</b><br><span class="mono mute">${esc(n.bssid)}</span></td>
+    <td>${esc(n.vendor) || "—"}</td>
+    <td>${esc(n.band)} · ${n.channel}</td><td>${esc(n.gen || "—")}</td><td>${sB(n)}</td>
+    <td><span class="meter"><i style="width:${pct(n.avg)}%"></i></span>${Math.round(n.avg)}</td>
+    <td>${dist(n.distance)}</td><td class="mute">${ago(n.age)}</td>
+  </tr>`).join("");
+  $("#wempty").hidden = list.length > 0;
+  const c24 = {}; nets.filter(n => n.band === "2.4 GHz").forEach(n => c24[n.channel] = (c24[n.channel] || 0) + 1);
+  const mx = Math.max(1, ...Object.values(c24));
+  $("#wchan").innerHTML = `<div class="chan">${[1,2,3,4,5,6,7,8,9,10,11,12,13].map(ch => `<div><i style="height:${(c24[ch]||0)/mx*54}px"></i>${ch}</div>`).join("")}</div>`;
+  drawMap("wradar", list.map(n => ({key: "wf:" + n.bssid, distance: n.distance, stale: n.age > 20, bearing: bearingDeg("wf:" + n.bssid), size: 9, color: "#10f5a0"})), selWF ? "wf:" + selWF : null);
+  const sel = nets.find(x => x.bssid === selWF), box = $("#wside");
+  if (!sel) { box.innerHTML = `<div class="empty">Select a network</div>`; return; }
+  box.innerHTML = `<b>${esc(sel.ssid || "Hidden")}</b><div class="mono mute">${esc(sel.bssid)}</div>
+    <dl class="kv"><dt>Band · Ch</dt><dd>${esc(sel.band)} · ${sel.channel} (${sel.freq_mhz} MHz)</dd><dt>Security</dt><dd>${sB(sel)}</dd><dt>Signal</dt><dd>${Math.round(sel.avg)} dBm</dd></dl>
+    ${sweepHtml("wf:" + sel.bssid, 10)}`;
+  bindSweep(box, "wf:" + sel.bssid, 10, wrender);
+}
+$("#wrows").addEventListener("click", e => { const tr = e.target.closest("tr.row"); if (tr) { selWF = selWF === tr.dataset.a ? null : tr.dataset.a; wrender(); } });
+["wq", "wband", "wsort"].forEach(id => $("#" + id).addEventListener("input", wrender));
+$("#w-csv").onclick = () => { const c = ["ssid", "bssid", "band", "channel", "auth", "avg", "distance"]; dl("wifi.csv", [c.join(","), ...wmeta.networks.map(n => c.map(k => `"${n[k] ?? ""}"`).join(","))].join("\n")); };
+
+// ======================== PAGE 5: SETUP ========================
+const TASK_ICONS = {
+  bt: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg>`,
+  wifi: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>`,
+  compass: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`,
+  radio: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>`,
+  walkie: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="7" width="10" height="14" rx="2"/><path d="M10 7V3m4 4V5m-3 7h2m-2 4h2"/></svg>`,
+  plane: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.2-1.1.7l-.3.8 5.2 3.3L6 13.6l-2.3-.5-.8.8 3.2 2 2 3.2.8-.8-.5-2.3 2.6-2.6 3.3 5.2.8-.3c.5-.2.8-.6.7-1.1z"/></svg>`,
+  tower: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9m14.2 0c3.9 3.9 3.9 10.3 0 14.2M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5m8.4 0c2.3 2.3 2.3 6.1 0 8.5"/><circle cx="12" cy="12" r="2"/><path d="m12 14-3 8m3-8 3 8"/></svg>`,
+  search: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
+};
+async function loadReqs() {
+  const btn = $("#capCheckBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "Checking…"; }
+  try {
+    const d = await (await fetch("/api/requirements")).json();
+    const sc = d.score || {ready: 0, total: 1};
+    const p = Math.round((sc.ready / Math.max(sc.total, 1)) * 100);
+    $("#capRing").style.setProperty("--pct", p + "%");
+    $("#capNum").textContent = `${sc.ready}/${sc.total}`;
+    $("#capSub").textContent = `${p}% ready · Checked ${d.checked_at || ""}`;
+
+    $("#cap-grid").innerHTML = (d.tasks || []).map(t => {
+      const bc = t.status === "ready" ? "b-green" : t.status === "needs_hw" ? "b-amber" : "b-red";
+      const mark = t.status === "ready" ? "✓ " : "✕ ";
+      return `<div class="cap-card ${esc(t.status)}">
+        <div class="cap-top">
+          <div class="cap-ico">${TASK_ICONS[t.icon] || TASK_ICONS.radio}</div>
+          <span class="badge ${bc}">${mark}${esc(t.badge)}</span>
+        </div>
+        <div class="cap-title">${esc(t.title)}</div>
+        <div class="cap-meta">${esc(t.range)} · ${esc(t.need)}</div>
+      </div>`;
+    }).join("");
+
+    $("#req-list").innerHTML = d.items.map(it =>
+      `<div class="item-row"><span><b>${esc(it.name)}</b><br><span class="mute" style="font-size:11.5px">${esc(it.detail)}</span></span>
+       <span class="badge ${it.ok ? "b-green" : "b-amber"}">${it.ok ? "READY" : "MISSING"}</span></div>`
+    ).join("");
+  } catch {}
+  if (btn) { btn.disabled = false; btn.textContent = "↻ Check My Device"; }
+}
+$("#reqRefresh").onclick = loadReqs;
+$("#capCheckBtn").onclick = loadReqs;
+document.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => { navigator.clipboard?.writeText(b.dataset.copy); const t = b.textContent; b.textContent = "Copied"; setTimeout(() => b.textContent = t, 1200); });
+
+// ======================== NAVIGATION ========================
+function setTab(t) {
+  tab = t;
+  ["overview", "rf", "bt", "wifi", "setup"].forEach(id => $("#view-" + id).hidden = id !== t);
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.t === t));
+  history.replaceState(null, "", "#" + t);
+  if (t === "overview") ovPoll();
+  if (t === "rf") rfPoll();
+  if (t === "bt") poll();
+  if (t === "wifi") wpoll();
+  if (t === "setup") loadReqs();
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => setTab(b.dataset.t));
+const h = location.hash.slice(1);
+setTab(["overview", "rf", "bt", "wifi", "setup"].includes(h) ? h : "overview");
+</script>
+</body>
+</html>
