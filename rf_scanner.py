@@ -93,7 +93,7 @@ class RFScanner:
                 results = SoapySDR.Device.enumerate()
                 if results:
                     label = results[0].get("label", "SoapySDR Device")
-                    self.hardware_info = f"{label}"
+                    self.hardware_info = f"{label} (detected, scanning not supported yet)"
                     self.active_mode = "soapysdr"
                     self.error = None
                     return
@@ -199,7 +199,9 @@ class RFScanner:
             # Wideband stepped sweep (capped at 16 steps per cycle for responsiveness)
             max_steps = 16
             step_mhz = max(2.0, span / max_steps)
-            centers = np.arange(start + 1.0, end, step_mhz)
+            # wide spans leave gaps, so shift the start each sweep to cover them over time
+            offset = 2.0 * (self.sweep_count % math.ceil(step_mhz / 2.0))
+            centers = np.arange(start + 1.0 + offset, end, step_mhz)
             out_freqs, out_pwr = [], []
             for c_mhz in centers:
                 sdr.center_freq = float(c_mhz) * 1e6
@@ -216,9 +218,10 @@ class RFScanner:
             all_p = np.concatenate(out_pwr)
             edges = np.linspace(start, end, self.bins + 1)
             result = []
+            fill = float(np.median(all_p))  # unmeasured bins must not skew the noise floor
             for i in range(self.bins):
                 mask = (all_f >= edges[i]) & (all_f < edges[i + 1])
-                result.append(round(float(np.max(all_p[mask])) if np.any(mask) else -95.0, 1))
+                result.append(round(float(np.max(all_p[mask])) if np.any(mask) else fill, 1))
             return result
         finally:
             sdr.close()

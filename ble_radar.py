@@ -25,6 +25,7 @@ import time
 import webbrowser
 from collections import Counter, deque
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from aiohttp import web
 
@@ -274,7 +275,7 @@ def wifi_security_grade(auth: str) -> str:
 def wifi_channel_freq_mhz(band: str, ch: int) -> float:
     if not ch:
         return 0.0
-    if "2.4" in band or (1 <= ch <= 14):
+    if "2.4" in band or (not band.startswith(("5", "6")) and 1 <= ch <= 14):
         return 2407.0 + ch * 5.0 if ch < 14 else 2484.0
     if "6" in band:
         return 5950.0 + ch * 5.0
@@ -378,8 +379,17 @@ def public_wifi(d, now, same):
     }
 
 
+def prune(max_age=600):
+    """Forget devices not seen for a while, so memory does not grow forever."""
+    cutoff = time.time() - max_age
+    for store in (devices, wifi["nets"]):
+        for k in [k for k, v in store.items() if v.get("last", 0) < cutoff]:
+            del store[k]
+
+
 async def wifi_loop():
     while True:
+        prune()
         if time.time() < wifi["wanted"]:
             try:
                 nets = await asyncio.to_thread(scan_wifi_blocking)
@@ -405,7 +415,7 @@ async def api_requirements(request):
     caps = rf_scanner.capabilities()
     bt_ok = state["error"] is None
     wifi_ok = wifi["error"] is None
-    sdr_hw = caps["active_mode"] in ("rtlsdr", "soapysdr")
+    sdr_hw = caps["active_mode"] == "rtlsdr"
     has_bleak = check_import("bleak")
     has_aiohttp = check_import("aiohttp")
     py_ok = sys.version_info >= (3, 10)
@@ -500,6 +510,14 @@ async def api_rf_config(request):
         payload = await request.json()
     except Exception:
         payload = {}
+    if not isinstance(payload, dict):
+        return web.json_response({"error": "Body must be a JSON object"}, status=400)
+    try:
+        for key in ("start_mhz", "end_mhz", "gain_db", "threshold_db"):
+            if payload.get(key) is not None and not math.isfinite(float(payload[key])):
+                raise ValueError(key)
+    except (TypeError, ValueError):
+        return web.json_response({"error": "Invalid number"}, status=400)
     return web.json_response(rf_scanner.configure(payload))
 
 
@@ -512,7 +530,7 @@ async def api_rf_lookup(request):
         val = float(raw)
     except ValueError:
         return web.json_response({"error": "Frequency must be a number"}, status=400)
-    if val <= 0:
+    if not math.isfinite(val) or val <= 0:
         return web.json_response({"error": "Frequency must be positive"}, status=400)
 
     mult = {"hz": 1e-6, "khz": 1e-3, "mhz": 1.0, "ghz": 1e3}.get(unit, 1.0)
@@ -620,6 +638,25 @@ async def advanced(request):
     return web.FileResponse(HERE / "index.html")
 
 
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+
+
+@web.middleware
+async def guard(request, handler):
+    # Stops other websites from reading or controlling the local scanner
+    if request.app["local_only"] and request.url.host not in LOCAL_HOSTS:
+        raise web.HTTPForbidden(text="Bad host")
+    origin = request.headers.get("Origin")
+    if request.method == "POST" and origin and urlsplit(origin).netloc != request.host:
+        raise web.HTTPForbidden(text="Cross-site request blocked")
+    resp = await handler(request)
+    resp.headers["Content-Security-Policy"] = CSP
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
 async def on_start(app):
     app["task"] = asyncio.create_task(scan_loop())
     app["wtask"] = asyncio.create_task(wifi_loop())
@@ -642,7 +679,8 @@ def main():
     state["mode"] = "scan"
     load_oui()
 
-    app = web.Application()
+    app = web.Application(middlewares=[guard])
+    app["local_only"] = args.host in LOCAL_HOSTS
     app.add_routes([
         web.get("/", index),
         web.get("/advanced", advanced),

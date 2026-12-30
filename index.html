@@ -559,6 +559,7 @@ function spark(h, col = "var(--cyan)") {
   const w = 76, ht = 18, st = w / Math.max(h.length - 1, 1);
   return `<svg class="spark" viewBox="0 0 ${w} ${ht}"><polyline points="${h.map((v, i) => (i * st).toFixed(1) + "," + (ht - 2 - pct(v) / 100 * (ht - 4)).toFixed(1)).join(" ")}" fill="none" stroke="${col}" stroke-width="1.6"/></svg>`;
 }
+const cell = v => { let s = String(v ?? ""); if (/^([=+@\t\r]|-(?!\d))/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
 function dl(name, body, type = "text/csv") {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([body], {type})); a.download = name; a.click();
 }
@@ -917,7 +918,7 @@ $("#rf-gain").onchange = () => rfCfg({gain_db: +$("#rf-gain").value});
 $("#rf-pause").onclick = () => rfCfg({paused: !rfData?.paused});
 $("#rf-reset").onclick = () => rfCfg({reset_peaks: true});
 $("#rf-clear").onclick = () => rfCfg({clear_detections: true});
-$("#rf-csv").onclick = () => { if (!rfData?.detections?.length) return; const cols = ["freq_mhz", "category", "band_name", "mod_guess", "peak_dbm", "snr", "bw_khz"]; dl("rf.csv", [cols.join(","), ...rfData.detections.map(d => cols.map(c => `"${d[c] ?? ""}"`).join(","))].join("\n")); };
+$("#rf-csv").onclick = () => { if (!rfData?.detections?.length) return; const cols = ["freq_mhz", "category", "band_name", "mod_guess", "peak_dbm", "snr", "bw_khz"]; dl("rf.csv", [cols.join(","), ...rfData.detections.map(d => cols.map(c => cell(d[c])).join(","))].join("\n")); };
 $("#rf-lgo").onclick = () => doLookup($("#rf-lin").value, $("#rf-lunit").value, "#rf-lres");
 $("#rfGoSetup").onclick = () => setTab("setup");
 ["rf-q", "rf-sort", "rf-active"].forEach(id => $("#" + id).addEventListener("input", renderRFRows));
@@ -963,7 +964,7 @@ function render() {
 $("#rows").addEventListener("click", e => { const tr = e.target.closest("tr.row"); if (tr) { selBT = selBT === tr.dataset.a ? null : tr.dataset.a; render(); } });
 ["q", "sort", "f-named", "f-active"].forEach(id => $("#" + id).addEventListener("input", render));
 $("#pause").onclick = () => { btPaused = !btPaused; $("#pause").textContent = btPaused ? "Resume" : "Pause"; };
-$("#csv").onclick = () => { const c = ["address", "name", "vendor", "type", "avg", "distance", "count"]; dl("ble.csv", [c.join(","), ...meta.devices.map(d => c.map(k => `"${d[k] ?? ""}"`).join(","))].join("\n")); };
+$("#csv").onclick = () => { const c = ["address", "name", "vendor", "type", "avg", "distance", "count"]; dl("ble.csv", [c.join(","), ...meta.devices.map(d => c.map(k => cell(d[k])).join(","))].join("\n")); };
 
 // ======================== PAGE 4: WI-FI ========================
 let wmeta = {networks: []}, selWF = null;
@@ -999,7 +1000,7 @@ function wrender() {
 }
 $("#wrows").addEventListener("click", e => { const tr = e.target.closest("tr.row"); if (tr) { selWF = selWF === tr.dataset.a ? null : tr.dataset.a; wrender(); } });
 ["wq", "wband", "wsort"].forEach(id => $("#" + id).addEventListener("input", wrender));
-$("#w-csv").onclick = () => { const c = ["ssid", "bssid", "band", "channel", "auth", "avg", "distance"]; dl("wifi.csv", [c.join(","), ...wmeta.networks.map(n => c.map(k => `"${n[k] ?? ""}"`).join(","))].join("\n")); };
+$("#w-csv").onclick = () => { const c = ["ssid", "bssid", "band", "channel", "auth", "avg", "distance"]; dl("wifi.csv", [c.join(","), ...wmeta.networks.map(n => c.map(k => cell(n[k])).join(","))].join("\n")); };
 
 // ======================== PAGE 5: SETUP ========================
 const TASK_ICONS = {
